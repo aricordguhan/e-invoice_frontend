@@ -49,3 +49,26 @@ export const documentPushUrl = (id: string, pushId: string, companyId?: string, 
 // The printable invoice page (HTML), opened in a new tab or downloaded.
 export const printableInvoiceUrl = (id: string, companyId?: string, download = false) =>
   `${API_V1}/documents/${id}/printable${qs({ companyId, download: download ? '1' : undefined })}`;
+
+export type BulkAction = 'submit' | 'revalidate' | 'discard' | 'cancel';
+export interface BulkResult {
+  id: string;
+  ok: boolean;
+  code?: string;
+  message?: string;
+}
+export const bulkDocuments = (action: BulkAction, ids: string[], reason?: string, companyId?: string) =>
+  request<{ results: BulkResult[] }>(`/documents/bulk${qs({ companyId })}`, {
+    method: 'POST',
+    body: { action, ids, ...(reason ? { reason } : {}) },
+  });
+export const checkDocumentStatus = (id: string, companyId?: string) =>
+  request<{ id: string; status: string; ftaVerdict: string | null; note: string }>(
+    `/documents/${id}/check-status${qs({ companyId })}`,
+    { method: 'POST' },
+  );
+export const cancelDocument = (id: string, companyId?: string) =>
+  request<void>(`/documents/${id}/cancel${qs({ companyId })}`, { method: 'POST' });
+// The CSV export with the Cockpit filters (opened as a download).
+export const exportDocumentsUrl = (f: DocumentFilters) =>
+  `${API_V1}/documents/export.csv${qs({ ...f, page: undefined, pageSize: undefined })}`;

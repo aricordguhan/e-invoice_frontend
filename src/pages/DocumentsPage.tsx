@@ -1,52 +1,140 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { listDocuments } from '../api/documents';
+import {
+  bulkDocuments,
+  exportDocumentsUrl,
+  listDocuments,
+  type BulkAction,
+  type DocumentFilters,
+} from '../api/documents';
 import type { DocumentListItem } from '../api/types';
+import { Button } from '../components/ui/Button';
 import { DataTable, type Column } from '../components/ui/DataTable';
-import { Input, Select } from '../components/ui/Field';
+import { Input, Select, TextArea } from '../components/ui/Field';
+import { Modal } from '../components/ui/Modal';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Pagination } from '../components/ui/Pagination';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States';
 import { useAsync } from '../hooks/useAsync';
 import { useSession } from '../state/useSession';
+import { useToast } from '../state/useToast';
 
-const COLUMNS: Column<DocumentListItem>[] = [
-  { key: 'docNumber', header: 'Number', render: (d) => <span className="font-mono">{d.docNumber}</span> },
-  { key: 'buyer', header: 'Buyer', render: (d) => d.buyerName ?? '–' },
-  { key: 'issue', header: 'Issued', render: (d) => <span className="font-mono text-xs">{d.issueDate}</span> },
-  {
-    key: 'payable',
-    header: 'Payable',
-    className: 'text-right',
-    render: (d) => (
-      <span className="font-mono">
-        {d.payable ?? '–'} {d.currency}
-      </span>
-    ),
-  },
-  { key: 'status', header: 'Status', render: (d) => <StatusBadge status={d.status} /> },
-  {
-    key: 'issues',
-    header: 'Issues',
-    className: 'text-right',
-    render: (d) => (d.issueCount ? <span className="text-amber-600">{d.issueCount}</span> : '–'),
-  },
-];
+const BULK_LIMIT = 100;
+
+const LABELS: Record<BulkAction, string> = {
+  submit: 'Submit',
+  revalidate: 'Revalidate',
+  discard: 'Discard',
+  cancel: 'Cancel at authority',
+};
 
 export function DocumentsPage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const { companyId, hasRole } = useSession();
-  const [filters, setFilters] = useState({ status: '', docType: '', source: '', q: '', from: '', to: '' });
+  const [filters, setFilters] = useState<DocumentFilters>({
+    status: '',
+    docType: '',
+    source: '',
+    q: '',
+    from: '',
+    to: '',
+  });
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const [reason, setReason] = useState('');
   const list = useAsync(
     () => listDocuments({ ...filters, page, pageSize: 25, companyId }),
     [JSON.stringify(filters), page, companyId],
   );
-  const set = (key: keyof typeof filters) => (value: string) => {
+  const set = (key: keyof DocumentFilters) => (value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
     setPage(1);
+    setSelected(new Set());
   };
+  const rows = list.data?.items ?? [];
+  const allOnPage = rows.length > 0 && rows.every((row) => selected.has(row.id));
+
+  function toggle(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < BULK_LIMIT) next.add(id);
+      return next;
+    });
+  }
+
+  function togglePage() {
+    setSelected(() => (allOnPage ? new Set() : new Set(rows.slice(0, BULK_LIMIT).map((row) => row.id))));
+  }
+
+  // One request for the selection; the answer says what happened to each document.
+  async function run(action: BulkAction, why?: string) {
+    setBusy(true);
+    try {
+      const res = await bulkDocuments(action, [...selected], why, companyId);
+      const failed = res.results.filter((r) => !r.ok);
+      const done = res.results.length - failed.length;
+      const reasons = [...new Set(failed.map((r) => r.code ?? 'error'))].join(', ');
+      toast(
+        failed.length === 0
+          ? `${LABELS[action]}: ${done} done.`
+          : `${LABELS[action]}: ${done} done, ${failed.length} not done (${reasons}).`,
+        failed.length === 0 ? 'success' : 'error',
+      );
+      setSelected(new Set());
+      list.reload();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+      setDiscarding(false);
+      setReason('');
+    }
+  }
+
+  const COLUMNS: Column<DocumentListItem>[] = [
+    {
+      key: 'select',
+      header: '',
+      render: (d) => (
+        <input
+          type="checkbox"
+          aria-label={`Select ${d.docNumber}`}
+          checked={selected.has(d.id)}
+          onClick={(event) => event.stopPropagation()}
+          onChange={() => toggle(d.id)}
+        />
+      ),
+    },
+    { key: 'docNumber', header: 'Number', render: (d) => <span className="font-mono">{d.docNumber}</span> },
+    { key: 'buyer', header: 'Buyer', render: (d) => d.buyerName ?? '–' },
+    {
+      key: 'issue',
+      header: 'Issued',
+      render: (d) => <span className="font-mono text-xs">{d.issueDate}</span>,
+    },
+    {
+      key: 'payable',
+      header: 'Payable',
+      className: 'text-right',
+      render: (d) => (
+        <span className="font-mono">
+          {d.payable ?? '–'} {d.currency}
+        </span>
+      ),
+    },
+    { key: 'status', header: 'Status', render: (d) => <StatusBadge status={d.status} /> },
+    {
+      key: 'issues',
+      header: 'Issues',
+      className: 'text-right',
+      render: (d) => (d.issueCount ? <span className="text-amber-600">{d.issueCount}</span> : '–'),
+    },
+  ];
 
   return (
     <>
@@ -54,6 +142,15 @@ export function DocumentsPage() {
         title="Cockpit"
         busy={list.loading}
         subtitle={hasRole('user') ? 'Your documents' : 'Documents of the company'}
+        actions={
+          <a
+            className="inline-flex items-center rounded-md border border-slate-300 px-3 py-2 text-sm dark:border-slate-700"
+            href={exportDocumentsUrl({ ...filters, companyId })}
+            download="documents.csv"
+          >
+            Export CSV
+          </a>
+        }
       />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-6">
         <Select aria-label="Status" value={filters.status} onChange={(e) => set('status')(e.target.value)}>
@@ -98,6 +195,28 @@ export function DocumentsPage() {
         />
       </div>
 
+      {selected.size > 0 ? (
+        <div
+          role="toolbar"
+          aria-label="Bulk actions"
+          className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800"
+        >
+          <span className="text-sm">{selected.size} selected</span>
+          <Button busy={busy} onClick={() => void run('submit')}>
+            Submit
+          </Button>
+          <Button variant="secondary" busy={busy} onClick={() => void run('revalidate')}>
+            Revalidate
+          </Button>
+          <Button variant="secondary" busy={busy} onClick={() => setDiscarding(true)}>
+            Discard
+          </Button>
+          <Button variant="ghost" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </Button>
+        </div>
+      ) : null}
+
       {list.loading && !list.data ? <Skeleton rows={6} /> : null}
       {list.error ? (
         <ErrorState
@@ -109,14 +228,45 @@ export function DocumentsPage() {
       {list.data && list.data.total === 0 ? <EmptyState title="No documents match these filters." /> : null}
       {list.data && list.data.total > 0 ? (
         <>
-          <DataTable
-            columns={COLUMNS}
-            rows={list.data.items}
-            onRowClick={(row) => navigate(`/documents/${row.id}`)}
+          <label className="mb-2 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              aria-label="Select all on this page"
+              checked={allOnPage}
+              onChange={togglePage}
+            />
+            Select all on this page
+          </label>
+          <DataTable columns={COLUMNS} rows={rows} onRowClick={(row) => navigate(`/documents/${row.id}`)} />
+          <Pagination
+            page={page}
+            pageSize={25}
+            total={list.data.total}
+            onPage={(p) => {
+              setPage(p);
+              setSelected(new Set());
+            }}
           />
-          <Pagination page={page} pageSize={25} total={list.data.total} onPage={setPage} />
         </>
       ) : null}
+
+      <Modal open={discarding} title="Discard the selected documents?" onClose={() => setDiscarding(false)}>
+        <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
+          They stay in the audit trail and cannot be sent afterwards.
+        </p>
+        <label className="mb-4 block text-sm">
+          Reason
+          <TextArea rows={3} className="mt-1" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setDiscarding(false)}>
+            Cancel
+          </Button>
+          <Button variant="danger" busy={busy} onClick={() => void run('discard', reason)}>
+            Discard
+          </Button>
+        </div>
+      </Modal>
     </>
   );
 }

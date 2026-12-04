@@ -5,6 +5,8 @@ import {
   discardDocument,
   documentHistory,
   documentXml,
+  cancelDocument,
+  checkDocumentStatus,
   listDocumentPushes,
   revalidateDocument,
   getDocument,
@@ -104,6 +106,33 @@ export function DocumentDetailPage() {
     }
   }
 
+  // What this app knows about the document; SAP DRC is not polled (the result arrives by push).
+  async function checkStatus() {
+    setBusy(true);
+    try {
+      const res = await checkDocumentStatus(id, companyId);
+      toast(`${res.status.replace(/_/g, ' ').toLowerCase()}: ${res.note}`, 'success');
+      detail.reload();
+      history.reload();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // SAP DRC does not cancel an invoice: the server answers with the credit-note message, and nothing changes.
+  async function cancelAtAuthority() {
+    setBusy(true);
+    try {
+      await cancelDocument(id, companyId);
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const editable = EDITABLE.includes(doc.status) && !doc.lockedAt;
   const finalDocument = Boolean(doc.lockedAt || doc.ftaVerdict);
   const historyCount = history.data ? String(history.data.length) : '…';
@@ -145,6 +174,17 @@ export function DocumentDetailPage() {
               onClick={() => act(() => revalidateDocument(id, companyId), 'Revalidated.')}
             >
               Revalidate
+            </Button>
+            <Button variant="secondary" busy={busy} onClick={() => void checkStatus()}>
+              Check status
+            </Button>
+            <Button
+              variant="secondary"
+              busy={busy}
+              disabled={finalDocument}
+              onClick={() => void cancelAtAuthority()}
+            >
+              Cancel at authority
             </Button>
             {!finalDocument &&
             !IN_FLIGHT.includes(doc.status) &&
