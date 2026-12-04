@@ -1,0 +1,10 @@
+# Apache (Hostinger): send every address that is not a file or folder to index.html,
+# so a deep link such as /documents/123 or a reload of /login?returnTo=... opens the app instead of a 404.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule . /index.html [L]
+</IfModule>

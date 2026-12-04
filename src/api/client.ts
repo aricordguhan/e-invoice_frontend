@@ -62,21 +62,69 @@ async function toError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, code, message, details);
 }
 
+// Session bookkeeping. lastAuthAt is when this tab last saw or obtained a valid access token (sign-in, /auth/me,
+// a refresh). The access token lives 15 minutes, so the session provider refreshes it before then.
+let lastAuthAt = 0;
+export function markAuthenticated(): void {
+  lastAuthAt = Date.now();
+}
+export function sessionAgeMs(): number {
+  return lastAuthAt === 0 ? Number.POSITIVE_INFINITY : Date.now() - lastAuthAt;
+}
+
+// Called once the session cannot be renewed (the refresh token is gone, revoked or expired).
+type SessionEndedListener = () => void;
+const sessionEndedListeners = new Set<SessionEndedListener>();
+export function onSessionEnded(listener: SessionEndedListener): () => void {
+  sessionEndedListeners.add(listener);
+  return () => sessionEndedListeners.delete(listener);
+}
+function emitSessionEnded(): void {
+  lastAuthAt = 0;
+  for (const listener of sessionEndedListeners) listener();
+}
+
+const REFRESH_LOCK = 'ecm-session-refresh';
 let refreshing: Promise<boolean> | null = null;
 
-// Refresh the session once for all callers at the same time.
-async function refreshSession(): Promise<boolean> {
-  refreshing ??= fetch(`${API_BASE}/auth/refresh`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'X-CSRF-Token': await ensureCsrf() },
-  })
-    .then((res) => res.ok)
-    .catch(() => false)
-    .finally(() => {
-      refreshing = null;
+// One refresh call. 'ended': the server refused the refresh token. 'network': nothing was decided, keep the session.
+// A 403 means the CSRF token did not match the cookie (for example the cookie was cleared): get a fresh token, once.
+async function refreshOnce(attempt = 0): Promise<'renewed' | 'ended' | 'network'> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-CSRF-Token': await ensureCsrf(attempt > 0) },
     });
+    if (res.ok) {
+      markAuthenticated();
+      return 'renewed';
+    }
+    if (res.status === 403 && attempt === 0) return refreshOnce(1);
+    return res.status === 401 ? 'ended' : 'network';
+  } catch {
+    return 'network';
+  }
+}
+
+// Refresh for all callers at once. Across tabs, a Web Lock lets one tab refresh at a time: refresh tokens rotate,
+// and a second use of the same token would count as reuse and end every session of the user.
+async function refreshSession(): Promise<boolean> {
+  refreshing ??= (async () => {
+    const outcome = navigator.locks
+      ? await navigator.locks.request(REFRESH_LOCK, () => refreshOnce())
+      : await refreshOnce();
+    if (outcome === 'ended') emitSessionEnded();
+    return outcome === 'renewed';
+  })().finally(() => {
+    refreshing = null;
+  });
   return refreshing;
+}
+
+// Renews the session if it is due (used by the session provider before expiry and after idle).
+export async function keepSessionAlive(): Promise<boolean> {
+  return refreshSession();
 }
 
 export interface RequestOptions {

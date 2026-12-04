@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { Button } from '../components/ui/Button';
 import { Field, Input } from '../components/ui/Field';
 import { ThemeToggle } from '../components/layout/ThemeToggle';
 import type { ThemeChoice } from '../hooks/useTheme';
 import { useSession } from '../state/useSession';
+import { safeReturnTo } from '../lib/returnTo';
 
 export function LoginPage({
   theme,
@@ -16,12 +17,16 @@ export function LoginPage({
 }) {
   const { user, login } = useSession();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // Where to go after sign-in: the page the visitor asked for (internal paths only).
+  const returnTo = safeReturnTo(params.get('returnTo'));
+  const expired = params.get('expired') === '1';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={returnTo} replace />;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -29,7 +34,7 @@ export function LoginPage({
     setMessage(null);
     try {
       await login(email, password);
-      navigate('/', { replace: true });
+      navigate(returnTo, { replace: true });
     } catch (err) {
       // The same message for an unknown account and a wrong password (no account enumeration).
       if (err instanceof ApiError && err.status === 429) {
@@ -79,6 +84,11 @@ export function LoginPage({
             />
           )}
         </Field>
+        {expired && !message ? (
+          <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+            Your session has expired, please sign in again.
+          </p>
+        ) : null}
         {message ? (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">
             {message}
