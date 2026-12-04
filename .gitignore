@@ -1,0 +1,36 @@
+# Dependencies and builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment (never committed)
+.env
+.env.*
+!.env.example
+
+# Tests
+playwright-report/
+test-results/
+.cache/
+
+# Logs and OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Local tool and agent folders: kept on disk, not part of the repository
+.agents/
+.claude/
+.e-invoice/
+.mcp.json
+skills-lock.json
+
+# Scratch files from local work
+scratchpad/
