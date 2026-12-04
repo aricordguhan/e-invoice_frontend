@@ -140,6 +140,9 @@ describe('attachmentRows', () => {
         actor: 'user (admin)',
         action: 'document.submit',
         summary: 's',
+        fromStatus: null,
+        toStatus: null,
+        reason: null,
       },
       {
         at: '2026-01-01T00:01:00Z',
@@ -147,6 +150,9 @@ describe('attachmentRows', () => {
         actor: 'SAP DRC',
         action: 'drc.push.delivery',
         summary: 'delivery push',
+        fromStatus: null,
+        toStatus: null,
+        reason: null,
       },
       {
         at: '2026-01-01T00:02:00Z',
@@ -154,6 +160,9 @@ describe('attachmentRows', () => {
         actor: 'SAP DRC',
         action: 'drc.push.tdd',
         summary: 'tdd push',
+        fromStatus: null,
+        toStatus: null,
+        reason: null,
       },
       {
         at: '2026-01-01T00:03:00Z',
@@ -161,8 +170,20 @@ describe('attachmentRows', () => {
         actor: 'SAP DRC',
         action: 'drc.push.mls',
         summary: 'mls push',
+        fromStatus: null,
+        toStatus: null,
+        reason: null,
       },
-      { at: '2026-01-01T00:04:00Z', kind: 'drc', actor: 'SAP DRC', action: 'drc.push.weird', summary: 'x' },
+      {
+        at: '2026-01-01T00:04:00Z',
+        kind: 'drc',
+        actor: 'SAP DRC',
+        action: 'drc.push.weird',
+        summary: 'x',
+        fromStatus: null,
+        toStatus: null,
+        reason: null,
+      },
     ];
     assert.deepEqual(
       attachmentRows(events).map((row) => row.label),

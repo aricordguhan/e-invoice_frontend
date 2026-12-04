@@ -79,6 +79,7 @@ export interface ValidationIssue {
 
 export interface DocumentDetail {
   id: string;
+  edocId: string | null;
   docType: string;
   docNumber: string;
   uuid: string;
@@ -86,6 +87,30 @@ export interface DocumentDetail {
   issueDate: string | null;
   dueDate: string | null;
   currency: string;
+  customizationId: string | null;
+  profileId: string | null;
+  taxCurrency: string | null;
+  batchId: string | null;
+  declaredTotals: {
+    net: string | null;
+    tax: string | null;
+    gross: string | null;
+    payable: string | null;
+  } | null;
+  totalsComparison: {
+    key: 'net' | 'tax' | 'gross' | 'payable';
+    declared: string | null;
+    calculated: string | null;
+    match: boolean | null;
+  }[];
+  submission: { attempts: number; submittedAt: string | null; lastError: string | null };
+  delivery: { status: string; at: string | null };
+  tdd: { status: string; at: string | null };
+  authorityResponse: {
+    responseCode: string | null;
+    issues: { code: string | null; text: string | null; path: string | null }[];
+    at: string | null;
+  } | null;
   seller: { name: string; trn?: string; endpointId?: string };
   buyer: { name: string; trn?: string; endpointId?: string };
   lines: {
@@ -116,6 +141,21 @@ export interface HistoryEvent {
   actor: string;
   action: string;
   summary: string;
+  fromStatus: string | null;
+  toStatus: string | null;
+  reason: string | null;
+}
+
+// One SAP DRC message of a document (the Attachments tab).
+export interface DocumentPush {
+  id: string;
+  kind: string;
+  sender: string | null;
+  action: string | null;
+  documentType: string | null;
+  bytes: number | null;
+  status: string;
+  receivedAt: string;
 }
 
 export interface AuditRow {

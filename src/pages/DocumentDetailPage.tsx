@@ -5,6 +5,8 @@ import {
   discardDocument,
   documentHistory,
   documentXml,
+  listDocumentPushes,
+  revalidateDocument,
   getDocument,
   resubmitDocument,
   submitDocument,
@@ -43,6 +45,11 @@ export function DocumentDetailPage() {
   const detail = useAsync(() => getDocument(id, companyId), [id, companyId]);
   // The history is loaded up front, so the tab can show its count.
   const history = useAsync(() => documentHistory(id, companyId).then((r) => r.events), [id, companyId]);
+  const pushes = useAsync(
+    () =>
+      tab === 'attachments' ? listDocumentPushes(id, companyId).then((r) => r.pushes) : Promise.resolve(null),
+    [id, companyId, tab],
+  );
   const xml = useAsync(
     () => (tab === 'payload' ? documentXml(id, companyId) : Promise.resolve(null)),
     [id, companyId, tab],
@@ -107,7 +114,7 @@ export function DocumentDetailPage() {
       <PageHeader
         title={title}
         busy={detail.loading}
-        subtitle="United Arab Emirates (AE) · Peppol PINT AE (5-corner, via ASP)"
+        subtitle={`${doc.edocId ? `${doc.edocId} · ` : ''}United Arab Emirates (AE) · Peppol PINT AE (5-corner, via ASP)`}
         actions={
           <>
             {doc.status === 'READY' ? (
@@ -131,6 +138,14 @@ export function DocumentDetailPage() {
                 Edit
               </Link>
             ) : null}
+            <Button
+              variant="secondary"
+              busy={busy}
+              disabled={finalDocument || IN_FLIGHT.includes(doc.status) || doc.status === 'DISCARDED'}
+              onClick={() => act(() => revalidateDocument(id, companyId), 'Revalidated.')}
+            >
+              Revalidate
+            </Button>
             {!finalDocument &&
             !IN_FLIGHT.includes(doc.status) &&
             doc.status !== 'DISCARDED' &&
@@ -218,11 +233,14 @@ export function DocumentDetailPage() {
 
       {tab === 'attachments' ? (
         <TabPanel>
-          {history.loading && !history.data ? <Skeleton rows={3} /> : null}
-          {history.error ? (
-            <ErrorState message="The attachments could not be loaded." onRetry={history.reload} />
-          ) : null}
-          {history.data ? <AttachmentsTab events={history.data} /> : null}
+          <AttachmentsTab
+            documentId={id}
+            companyId={companyId}
+            pushes={pushes.data}
+            loading={pushes.loading}
+            error={pushes.error}
+            onRetry={pushes.reload}
+          />
         </TabPanel>
       ) : null}
 

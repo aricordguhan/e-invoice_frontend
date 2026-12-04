@@ -111,3 +111,24 @@ export function attachmentRows(events: HistoryEvent[]): AttachmentRow[] {
       return { at: event.at, label: KIND_LABELS[kind] ?? 'Other message', summary: event.summary };
     });
 }
+
+// The attachment name shown for one SAP DRC message (kind and sender decide it).
+export function pushLabel(kind: string, sender: string | null): string {
+  if (kind === 'delivery') return 'Delivery receipt';
+  if (kind === 'tdd') return 'TDD receipt';
+  if (kind === 'mls') return sender === 'buyer' ? 'Buyer MLS' : sender === 'fta' ? 'FTA MLS' : 'MLS';
+  if (kind === 'error') return 'SAP DRC error';
+  if (kind === 'incoming') return 'Incoming invoice';
+  return 'Other message';
+}
+
+export function senderText(sender: string | null): string {
+  if (sender === 'fta') return 'FTA';
+  if (sender === 'buyer') return 'Buyer access point';
+  return 'SAP DRC';
+}
+
+export function formatBytes(bytes: number | null): string {
+  if (bytes === null) return '—';
+  return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+}

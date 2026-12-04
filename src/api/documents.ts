@@ -1,6 +1,6 @@
-import { request, requestText } from './client';
+import { API_V1, request, requestText } from './client';
 import { qs } from '../lib/query';
-import type { DocumentDetail, DocumentListItem, HistoryEvent, Page } from './types';
+import type { DocumentDetail, DocumentListItem, DocumentPush, HistoryEvent, Page } from './types';
 
 export interface DocumentFilters {
   status?: string;
@@ -38,3 +38,14 @@ export const documentHistory = (id: string, companyId?: string) =>
   request<{ events: HistoryEvent[] }>(`/documents/${id}/history${qs({ companyId })}`);
 export const documentXml = (id: string, companyId?: string) =>
   requestText(`/documents/${id}/xml${qs({ companyId })}`);
+
+export const revalidateDocument = (id: string, companyId?: string) =>
+  request<DocumentDetail>(`/documents/${id}/revalidate${qs({ companyId })}`, { method: 'POST' });
+export const listDocumentPushes = (id: string, companyId?: string) =>
+  request<{ pushes: DocumentPush[] }>(`/documents/${id}/pushes${qs({ companyId })}`);
+// The message's business XML: opened in a new tab, or downloaded (download=1).
+export const documentPushUrl = (id: string, pushId: string, companyId?: string, download = false) =>
+  `${API_V1}/documents/${id}/pushes/${pushId}/content${qs({ companyId, download: download ? '1' : undefined })}`;
+// The printable invoice page (HTML), opened in a new tab or downloaded.
+export const printableInvoiceUrl = (id: string, companyId?: string, download = false) =>
+  `${API_V1}/documents/${id}/printable${qs({ companyId, download: download ? '1' : undefined })}`;
