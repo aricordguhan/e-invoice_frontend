@@ -9,20 +9,23 @@ import {
   resubmitDocument,
   submitDocument,
 } from '../api/documents';
-import { API_V1 } from '../api/client';
-import type { DocumentDetail } from '../api/types';
+import { ApiError } from '../api/client';
 import { Button } from '../components/ui/Button';
 import { TextArea } from '../components/ui/Field';
 import { Modal } from '../components/ui/Modal';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatusBadge } from '../components/ui/StatusBadge';
-import { CodeBlock } from '../components/ui/Cards';
 import { Tabs, TabPanel } from '../components/ui/Tabs';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States';
 import { useAsync } from '../hooks/useAsync';
 import { useSession } from '../state/useSession';
 import { useToast } from '../state/useToast';
-import { ApiError } from '../api/client';
+import { AttachmentsTab } from '../features/documentDetail/AttachmentsTab';
+import { AuthorityTab } from '../features/documentDetail/AuthorityTab';
+import { HistoryTab } from '../features/documentDetail/HistoryTab';
+import { OverviewTab } from '../features/documentDetail/OverviewTab';
+import { PayloadTab } from '../features/documentDetail/PayloadTab';
+import { ValidationTab } from '../features/documentDetail/ValidationTab';
 
 const POLL_MS = Number(import.meta.env.VITE_POLL_INTERVAL_MS) || 10000;
 const IN_FLIGHT = ['QUEUED', 'SUBMITTED'];
@@ -32,18 +35,16 @@ export function DocumentDetailPage() {
   const { id = '' } = useParams();
   const { companyId } = useSession();
   const toast = useToast();
-  const [tab, setTab] = useState('validation');
+  const [tab, setTab] = useState('overview');
   const [discarding, setDiscarding] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [fixing, setFixing] = useState<string | null>(null);
   const detail = useAsync(() => getDocument(id, companyId), [id, companyId]);
-  const history = useAsync(
-    () => (tab === 'history' ? documentHistory(id, companyId).then((r) => r.events) : Promise.resolve(null)),
-    [id, companyId, tab],
-  );
+  // The history is loaded up front, so the tab can show its count.
+  const history = useAsync(() => documentHistory(id, companyId).then((r) => r.events), [id, companyId]);
   const xml = useAsync(
-    () => (tab === 'xml' ? documentXml(id, companyId) : Promise.resolve(null)),
+    () => (tab === 'payload' ? documentXml(id, companyId) : Promise.resolve(null)),
     [id, companyId, tab],
   );
 
@@ -51,9 +52,14 @@ export function DocumentDetailPage() {
   const status = detail.data?.status;
   useEffect(() => {
     if (!status || !IN_FLIGHT.includes(status)) return undefined;
-    const timer = window.setInterval(detail.reload, POLL_MS);
+    const timer = window.setInterval(() => {
+      detail.reload();
+      history.reload();
+    }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [status, detail.reload]);
+    // The reload functions are stable; only the status decides when the timer runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
 
   if (detail.error) {
     const notFound = detail.error instanceof ApiError && detail.error.status === 404;
@@ -83,6 +89,7 @@ export function DocumentDetailPage() {
       await action();
       toast(done, 'success');
       detail.reload();
+      history.reload();
     } catch (err) {
       toast((err as Error).message, 'error');
     } finally {
@@ -91,12 +98,16 @@ export function DocumentDetailPage() {
   }
 
   const editable = EDITABLE.includes(doc.status) && !doc.lockedAt;
+  const finalDocument = Boolean(doc.lockedAt || doc.ftaVerdict);
+  const historyCount = history.data ? String(history.data.length) : '…';
+  const title = doc.docType === 'creditNote' ? `Credit note ${doc.docNumber}` : `Invoice ${doc.docNumber}`;
+
   return (
     <>
       <PageHeader
-        title={`Invoice ${doc.docNumber}`}
+        title={title}
         busy={detail.loading}
-        subtitle={`${doc.buyer.name} · ${doc.issueDate ?? ''} · uuid ${doc.uuid}`}
+        subtitle="United Arab Emirates (AE) · Peppol PINT AE (5-corner, via ASP)"
         actions={
           <>
             {doc.status === 'READY' ? (
@@ -120,7 +131,7 @@ export function DocumentDetailPage() {
                 Edit
               </Link>
             ) : null}
-            {!doc.lockedAt &&
+            {!finalDocument &&
             !IN_FLIGHT.includes(doc.status) &&
             doc.status !== 'DISCARDED' &&
             doc.status !== 'ACCEPTED' &&
@@ -129,12 +140,18 @@ export function DocumentDetailPage() {
                 Discard
               </Button>
             ) : null}
+            <Link
+              to="/documents"
+              className="inline-flex items-center rounded-md px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Close
+            </Link>
           </>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <StatusBadge status={doc.status} />
-        {doc.lockedAt ? (
+        {finalDocument ? (
           <span role="status" className="rounded-md bg-slate-200 px-2 py-1 text-xs dark:bg-slate-800">
             Final: the tax authority has given its verdict{doc.ftaVerdict ? ` (${doc.ftaVerdict})` : ''}. This
             document cannot be changed.
@@ -149,16 +166,25 @@ export function DocumentDetailPage() {
         active={tab}
         onChange={setTab}
         tabs={[
+          { id: 'overview', label: 'Overview' },
           { id: 'validation', label: `Validation (${doc.validation.length})` },
-          { id: 'history', label: 'History' },
-          { id: 'xml', label: 'XML' },
+          { id: 'payload', label: 'Payload' },
+          { id: 'authority', label: 'Authority response' },
+          { id: 'attachments', label: 'Attachments' },
+          { id: 'history', label: `History (${historyCount})` },
         ]}
       />
 
+      {tab === 'overview' ? (
+        <TabPanel>
+          <OverviewTab doc={doc} />
+        </TabPanel>
+      ) : null}
+
       {tab === 'validation' ? (
         <TabPanel>
-          <ValidationList
-            doc={doc}
+          <ValidationTab
+            issues={doc.validation}
             locked={!editable}
             fixing={fixing}
             onFix={(fixId) => {
@@ -169,53 +195,44 @@ export function DocumentDetailPage() {
         </TabPanel>
       ) : null}
 
+      {tab === 'payload' ? (
+        <TabPanel>
+          <PayloadTab
+            docNumber={doc.docNumber}
+            companyId={companyId}
+            documentId={id}
+            xml={xml.data}
+            error={xml.error}
+            loading={xml.loading}
+            onRetry={xml.reload}
+            onToast={toast}
+          />
+        </TabPanel>
+      ) : null}
+
+      {tab === 'authority' ? (
+        <TabPanel>
+          <AuthorityTab doc={doc} />
+        </TabPanel>
+      ) : null}
+
+      {tab === 'attachments' ? (
+        <TabPanel>
+          {history.loading && !history.data ? <Skeleton rows={3} /> : null}
+          {history.error ? (
+            <ErrorState message="The attachments could not be loaded." onRetry={history.reload} />
+          ) : null}
+          {history.data ? <AttachmentsTab events={history.data} /> : null}
+        </TabPanel>
+      ) : null}
+
       {tab === 'history' ? (
         <TabPanel>
           {history.loading && !history.data ? <Skeleton rows={3} /> : null}
           {history.error ? (
             <ErrorState message="The history could not be loaded." onRetry={history.reload} />
           ) : null}
-          {history.data && history.data.length === 0 ? <EmptyState title="No history yet." /> : null}
-          {history.data && history.data.length > 0 ? (
-            <ol className="space-y-3 border-l border-slate-300 pl-4 dark:border-slate-700">
-              {history.data.map((event, index) => (
-                <li key={`${event.at}-${index}`} className="text-sm">
-                  <p className="font-mono text-xs text-slate-500">{new Date(event.at).toLocaleString()}</p>
-                  <p>
-                    <span className="font-medium">{event.summary}</span>{' '}
-                    <span className="text-slate-500">by {event.actor}</span>
-                  </p>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-        </TabPanel>
-      ) : null}
-
-      {tab === 'xml' ? (
-        <TabPanel>
-          {xml.loading && !xml.data ? <Skeleton rows={4} /> : null}
-          {xml.error ? (
-            <ErrorState
-              message={(xml.error as ApiError).message}
-              code={(xml.error as ApiError).code}
-              onRetry={xml.reload}
-            />
-          ) : null}
-          {xml.data ? (
-            <>
-              <div className="mb-2 flex justify-end">
-                <a
-                  className="text-sm underline"
-                  href={`${API_V1}/documents/${id}/xml${companyId ? `?companyId=${companyId}` : ''}`}
-                  download={`${doc.docNumber}.xml`}
-                >
-                  Download XML
-                </a>
-              </div>
-              <CodeBlock>{xml.data}</CodeBlock>
-            </>
-          ) : null}
+          {history.data ? <HistoryTab events={history.data} /> : null}
         </TabPanel>
       ) : null}
 
@@ -246,53 +263,5 @@ export function DocumentDetailPage() {
         </div>
       </Modal>
     </>
-  );
-}
-
-function ValidationList({
-  doc,
-  locked,
-  fixing,
-  onFix,
-}: {
-  doc: DocumentDetail;
-  locked: boolean;
-  fixing: string | null;
-  onFix: (fixId: string) => void;
-}) {
-  if (doc.validation.length === 0) {
-    return <EmptyState title="No problems found. This document is ready to send." />;
-  }
-  return (
-    <ul className="space-y-2">
-      {doc.validation.map((issue, index) => (
-        <li
-          key={`${issue.ruleId}-${index}`}
-          className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-slate-200 p-3 dark:border-slate-800"
-        >
-          <div>
-            <p className="text-sm">
-              <span
-                className={
-                  issue.severity === 'error'
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-amber-600 dark:text-amber-400'
-                }
-              >
-                {issue.severity}
-              </span>{' '}
-              <span className="font-mono text-xs text-slate-500">{issue.ruleId}</span>
-            </p>
-            <p className="text-sm">{issue.message}</p>
-            {issue.path ? <p className="font-mono text-xs text-slate-500">{issue.path}</p> : null}
-          </div>
-          {issue.fix && !locked ? (
-            <Button variant="secondary" busy={fixing === issue.fix!.id} onClick={() => onFix(issue.fix!.id)}>
-              {issue.fix.label}
-            </Button>
-          ) : null}
-        </li>
-      ))}
-    </ul>
   );
 }

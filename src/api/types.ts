@@ -95,7 +95,13 @@ export interface DocumentDetail {
     vatCategory: string;
     vatRate: number;
   }[];
-  totals?: { payable?: unknown; vatTotal?: unknown; taxExclusive?: unknown } | null;
+  totals?: {
+    lineExtension?: unknown;
+    taxExclusive?: unknown;
+    vatTotal?: unknown;
+    taxInclusive?: unknown;
+    payable?: unknown;
+  } | null;
   validation: ValidationIssue[];
   ftaVerdict: string | null;
   lockedAt: string | null;
