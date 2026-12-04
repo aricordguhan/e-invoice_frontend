@@ -1,4 +1,4 @@
-// Flat ESLint config for the frontend (React, TypeScript, browser). The shared schemas are linted by the backend.
+// Flat ESLint config for the frontend (React, TypeScript, browser).
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import globals from 'globals';
@@ -8,7 +8,15 @@ import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'playwright-report/**', 'test-results/**'],
+    ignores: [
+      'dist/**',
+      'node_modules/**',
+      'coverage/**',
+      'playwright-report/**',
+      'test-results/**',
+      // Copy of backend/src/shared. The backend lints it with the security plugin (which this app does not load).
+      'src/shared/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

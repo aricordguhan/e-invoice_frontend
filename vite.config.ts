@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
       alias: [
         {
           find: '@shared',
-          replacement: fileURLToPath(new URL('../backend/src/shared/index.ts', import.meta.url)),
+          replacement: fileURLToPath(new URL('./src/shared/index.ts', import.meta.url)),
         },
         // zod is resolved from this folder's own node_modules, so the frontend needs no backend install.
         { find: /^zod$/, replacement: fileURLToPath(new URL('./node_modules/zod', import.meta.url)) },
@@ -21,8 +21,8 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
-      // The shared schemas are imported from the backend folder; the dev server may serve them.
-      fs: { allow: ['.', '../backend/src/shared'] },
+      // Only this folder is served. The shared schemas live in ./src/shared, so nothing outside is needed.
+      fs: { allow: ['.'] },
       // Same-origin API in dev so cookies stay SameSite=Strict and CORS stays closed.
       proxy: { '/api': env.API_PROXY_TARGET || 'http://localhost:4000' },
     },

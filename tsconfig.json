@@ -9,7 +9,7 @@
     "noEmit": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@shared": ["../backend/src/shared/index.ts"],
+      "@shared": ["./src/shared/index.ts"],
       "zod": ["./node_modules/zod"]
     }
   },
