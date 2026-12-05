@@ -121,7 +121,7 @@ export function DocumentDetailPage() {
     }
   }
 
-  // SAP DRC does not cancel an invoice: the server answers with the credit-note message, and nothing changes.
+  // The UAE does not allow cancellation (old app): the server answers 409 with the credit-note message; nothing changes.
   async function cancelAtAuthority() {
     setBusy(true);
     try {
@@ -175,15 +175,14 @@ export function DocumentDetailPage() {
             >
               Revalidate
             </Button>
-            <Button variant="secondary" busy={busy} onClick={() => void checkStatus()}>
-              Check status
-            </Button>
-            <Button
-              variant="secondary"
-              busy={busy}
-              disabled={finalDocument}
-              onClick={() => void cancelAtAuthority()}
-            >
+            {/* Old app: Check status is offered only while the document is SUBMITTED. */}
+            {doc.status === 'SUBMITTED' ? (
+              <Button variant="secondary" busy={busy} onClick={() => void checkStatus()}>
+                Check status
+              </Button>
+            ) : null}
+            {/* UAE: cancellation is not allowed; the button shows the credit-note message and changes nothing. */}
+            <Button variant="secondary" busy={busy} onClick={() => void cancelAtAuthority()}>
               Cancel at authority
             </Button>
             {!finalDocument &&

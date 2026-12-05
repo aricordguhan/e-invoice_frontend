@@ -65,6 +65,8 @@ export const AUDIT_ACTIONS = [
   'document.ingest',
   'document.fix',
   'document.edit',
+  'document.revalidate',
+  'document.status_checked',
   'document.submit',
   'document.status_change',
   'document.discard',
