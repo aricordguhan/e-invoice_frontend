@@ -51,3 +51,16 @@ export const listIncoming = (companyId?: string) =>
   request<{ incoming: IncomingRow[] }>(`/incoming${qs({ companyId })}`);
 export const getIncoming = (id: string, companyId?: string) =>
   request<IncomingRow>(`/incoming/${id}${qs({ companyId })}`);
+
+// Delete a user (the server keeps the record as status "deleted"; the last admin cannot be deleted).
+// Sets a temporary password; the user must change it at the next sign-in (admins and super admins only).
+export const resetUserPassword = (id: string, tempPassword: string, companyId?: string) =>
+  request<void>(`/users/${id}/reset-password${qs({ companyId })}`, {
+    method: 'POST',
+    body: JSON.stringify({ tempPassword }),
+  });
+export const deleteUser = (id: string, companyId?: string) =>
+  request<void>(`/users/${id}${qs({ companyId })}`, { method: 'DELETE' });
+// Auto-submit for one ERP system: its valid documents are queued for SAP DRC on intake.
+export const setErpAutoSubmit = (id: string, autoSubmit: boolean, companyId?: string) =>
+  request<ErpSystem>(`/erp-systems/${id}${qs({ companyId })}`, { method: 'PATCH', body: { autoSubmit } });

@@ -1,6 +1,7 @@
 import { API_V1, request, requestText } from './client';
 import { qs } from '../lib/query';
 import type { DocumentDetail, DocumentListItem, DocumentPush, HistoryEvent, Page } from './types';
+import { latestMls } from '../features/documentDetail/documentView';
 
 export interface DocumentFilters {
   status?: string;
@@ -50,7 +51,7 @@ export const documentPushUrl = (id: string, pushId: string, companyId?: string, 
 export const printableInvoiceUrl = (id: string, companyId?: string, download = false) =>
   `${API_V1}/documents/${id}/printable${qs({ companyId, download: download ? '1' : undefined })}`;
 
-export type BulkAction = 'submit' | 'revalidate' | 'discard' | 'cancel';
+export type BulkAction = 'submit' | 'revalidate' | 'discard' | 'cancel' | 'fixes';
 export interface BulkResult {
   id: string;
   ok: boolean;
@@ -72,3 +73,9 @@ export const cancelDocument = (id: string, companyId?: string) =>
 // The CSV export with the Cockpit filters (opened as a download).
 export const exportDocumentsUrl = (f: DocumentFilters) =>
   `${API_V1}/documents/export.csv${qs({ ...f, page: undefined, pageSize: undefined })}`;
+// The FTA's MLS message for this document, as raw XML (null when none has arrived).
+export const documentMlsXml = async (id: string, companyId?: string): Promise<string | null> => {
+  const { pushes } = await listDocumentPushes(id, companyId);
+  const push = latestMls(pushes);
+  return push ? requestText(`/documents/${id}/pushes/${push.id}/content${qs({ companyId })}`) : null;
+};

@@ -9,6 +9,9 @@ export const listAudit = (f: {
   action?: string;
   from?: string;
   to?: string;
+  documentId?: string;
+  actorType?: string;
+  actorId?: string;
   page?: number;
   companyId?: string;
 }) => request<Page<AuditRow>>(`/audit${qs({ ...f })}`);

@@ -14,6 +14,7 @@ interface NavItem {
   label: string;
   icon: IconName;
   roles: Role[];
+  group?: string;
 }
 
 const ALL: Role[] = ['superadmin', 'admin', 'controller', 'user'];
@@ -27,6 +28,8 @@ const NAV: NavItem[] = [
   { to: '/admin/users', label: 'Users', icon: 'users', roles: ['superadmin', 'admin'] },
   { to: '/admin/erp', label: 'ERP systems', icon: 'erp', roles: ['superadmin', 'admin'] },
   { to: '/admin/drc', label: 'SAP DRC', icon: 'drc', roles: ['superadmin', 'admin'] },
+  // Compliance group: the Country Rules page and the related rule pages.
+  { to: '/country-rules', label: 'Country Rules', icon: 'rules', roles: ALL, group: 'Compliance' },
 ];
 
 interface AppShellProps {

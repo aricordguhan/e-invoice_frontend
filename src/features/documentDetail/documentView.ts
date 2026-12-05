@@ -132,3 +132,26 @@ export function formatBytes(bytes: number | null): string {
   if (bytes === null) return '—';
   return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 }
+
+// Line VAT for display: the amount the ERP sent, otherwise net x rate (rounded to two decimals).
+export function lineTax(line: {
+  lineNet?: unknown;
+  vatRate: number;
+  lineTaxAmount?: unknown;
+}): string | null {
+  const declared = moneyText(line.lineTaxAmount);
+  if (declared !== null) return formatAmount(declared);
+  const net = Number(moneyText(line.lineNet));
+  if (!Number.isFinite(net)) return null;
+  return (Math.round(net * line.vatRate) / 100).toFixed(2);
+}
+
+// The newest MLS from the FTA (any MLS when the sender is unknown); the buyer's MLS is not the verdict.
+export function latestMls<T extends { kind: string; sender: string | null; receivedAt: string }>(
+  pushes: T[],
+): T | null {
+  const mls = pushes.filter((p) => p.kind === 'mls' && p.sender !== 'buyer');
+  const fta = mls.filter((p) => p.sender === 'fta');
+  const pool = fta.length > 0 ? fta : mls;
+  return pool.reduce<T | null>((best, p) => (!best || p.receivedAt > best.receivedAt ? p : best), null);
+}

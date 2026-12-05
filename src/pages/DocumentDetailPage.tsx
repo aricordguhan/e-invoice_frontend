@@ -5,6 +5,7 @@ import {
   discardDocument,
   documentHistory,
   documentXml,
+  documentMlsXml,
   cancelDocument,
   checkDocumentStatus,
   listDocumentPushes,
@@ -33,7 +34,8 @@ import { ValidationTab } from '../features/documentDetail/ValidationTab';
 
 const POLL_MS = Number(import.meta.env.VITE_POLL_INTERVAL_MS) || 10000;
 const IN_FLIGHT = ['QUEUED', 'SUBMITTED'];
-const EDITABLE = ['VALIDATION_FAILED', 'READY'];
+// ERROR (the send failed) and REJECTED by SAP DRC can be corrected and sent again; an FTA verdict locks the document.
+const EDITABLE = ['VALIDATION_FAILED', 'READY', 'ERROR', 'REJECTED'];
 
 export function DocumentDetailPage() {
   const { id = '' } = useParams();
@@ -54,6 +56,11 @@ export function DocumentDetailPage() {
   );
   const xml = useAsync(
     () => (tab === 'payload' ? documentXml(id, companyId) : Promise.resolve(null)),
+    [id, companyId, tab],
+  );
+
+  const mls = useAsync(
+    () => (tab === 'authority' ? documentMlsXml(id, companyId) : Promise.resolve(null)),
     [id, companyId, tab],
   );
 
@@ -133,7 +140,7 @@ export function DocumentDetailPage() {
     }
   }
 
-  const editable = EDITABLE.includes(doc.status) && !doc.lockedAt;
+  const editable = EDITABLE.includes(doc.status) && !doc.lockedAt && !doc.ftaVerdict;
   const finalDocument = Boolean(doc.lockedAt || doc.ftaVerdict);
   const historyCount = history.data ? String(history.data.length) : '…';
   const title = doc.docType === 'creditNote' ? `Credit note ${doc.docNumber}` : `Invoice ${doc.docNumber}`;
@@ -211,6 +218,15 @@ export function DocumentDetailPage() {
             document cannot be changed.
           </span>
         ) : null}
+        {!editable && !finalDocument ? (
+          <span className="text-xs text-slate-500">
+            {IN_FLIGHT.includes(doc.status)
+              ? 'Sent to SAP DRC: it cannot be changed until SAP DRC answers.'
+              : doc.status === 'DISCARDED'
+                ? 'Discarded: it cannot be changed or sent.'
+                : 'This document cannot be changed in its current status.'}
+          </span>
+        ) : null}
         {IN_FLIGHT.includes(doc.status) ? (
           <span className="text-xs text-slate-500">Refreshing every {Math.round(POLL_MS / 1000)} s</span>
         ) : null}
@@ -266,7 +282,13 @@ export function DocumentDetailPage() {
 
       {tab === 'authority' ? (
         <TabPanel>
-          <AuthorityTab doc={doc} />
+          <AuthorityTab
+            doc={doc}
+            mlsXml={mls.data ?? null}
+            mlsLoading={mls.loading}
+            mlsError={mls.error}
+            onRetryMls={mls.reload}
+          />
         </TabPanel>
       ) : null}
 

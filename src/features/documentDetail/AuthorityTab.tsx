@@ -1,10 +1,23 @@
 import type { DocumentDetail } from '../../api/types';
-import { EmptyState } from '../../components/ui/States';
+import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
+import { XmlView } from './XmlView';
 import { IssueList } from './IssueList';
 import { groupIssues } from './documentView';
 
 // What the tax authority said: the verdict and the rules it cited (read only; the verdict locks the document).
-export function AuthorityTab({ doc }: { doc: DocumentDetail }) {
+export function AuthorityTab({
+  doc,
+  mlsXml,
+  mlsLoading,
+  mlsError,
+  onRetryMls,
+}: {
+  doc: DocumentDetail;
+  mlsXml: string | null;
+  mlsLoading: boolean;
+  mlsError: Error | null;
+  onRetryMls: () => void;
+}) {
   if (!doc.ftaVerdict) {
     return <EmptyState title="The tax authority has not given a verdict yet." />;
   }
@@ -26,6 +39,15 @@ export function AuthorityTab({ doc }: { doc: DocumentDetail }) {
       ) : (
         <IssueList issues={rules} locked />
       )}
+      <section aria-label="Raw MLS">
+        <h2 className="mb-2 text-sm font-semibold">Raw MLS (as received from SAP DRC)</h2>
+        {mlsLoading && !mlsXml ? <Skeleton rows={4} /> : null}
+        {mlsError ? <ErrorState message={mlsError.message} onRetry={onRetryMls} /> : null}
+        {!mlsLoading && !mlsError && !mlsXml ? (
+          <EmptyState title="No MLS message is stored for this document." />
+        ) : null}
+        {mlsXml ? <XmlView source={mlsXml} /> : null}
+      </section>
     </div>
   );
 }

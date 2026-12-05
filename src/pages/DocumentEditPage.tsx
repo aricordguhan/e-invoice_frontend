@@ -28,7 +28,12 @@ export function DocumentEditPage() {
       />
     );
   if (!detail.data) return <Skeleton rows={5} />;
-  if (detail.data.lockedAt || !['VALIDATION_FAILED', 'READY'].includes(detail.data.status)) {
+  // Same rule as the server: an FTA verdict locks it; ERROR and REJECTED (by SAP DRC) can be corrected and sent again.
+  if (
+    detail.data.lockedAt ||
+    detail.data.ftaVerdict ||
+    !['VALIDATION_FAILED', 'READY', 'ERROR', 'REJECTED'].includes(detail.data.status)
+  ) {
     return (
       <ErrorState
         message="This document can no longer be changed."

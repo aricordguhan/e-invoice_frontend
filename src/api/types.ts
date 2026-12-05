@@ -38,6 +38,7 @@ export interface UserRow {
   companyId: string | null;
   fullName: string;
   emailMasked: string;
+  lastLoginAt: string | null;
 }
 
 export interface ErpSystem {
@@ -45,6 +46,7 @@ export interface ErpSystem {
   name: string;
   keyPrefix: string;
   status: string;
+  autoSubmit: boolean;
   lastUsedAt: string | null;
   createdAt: string | null;
 }
@@ -61,7 +63,13 @@ export interface DocumentListItem {
   currency: string;
   sellerName: string | null;
   buyerName: string | null;
+  buyerTrn: string | null;
+  country: string;
+  net: string | null;
+  tax: string | null;
   payable: string | null;
+  authorityRef: string | null;
+  updatedAt: string | null;
   ownerType: string;
   sourceSystem: string;
   createdAt: string | null;
@@ -114,11 +122,18 @@ export interface DocumentDetail {
   seller: { name: string; trn?: string; endpointId?: string };
   buyer: { name: string; trn?: string; endpointId?: string };
   lines: {
+    lineNo?: number;
     description: string;
     quantity: number;
+    unitCode?: string;
     unitPrice: unknown;
+    discount?: unknown;
     vatCategory: string;
     vatRate: number;
+    itemCode?: string;
+    commodityCode?: string;
+    lineNet?: unknown;
+    lineTaxAmount?: unknown;
   }[];
   totals?: {
     lineExtension?: unknown;
@@ -166,6 +181,9 @@ export interface AuditRow {
   actor: { type: string; id: string; role: string | null };
   target: { type: string | null; id: string | null; label: string | null };
   details: Record<string, unknown>;
+  actorLabel: string;
+  fromStatus: string | null;
+  toStatus: string | null;
 }
 
 export interface IngestOptions {
@@ -279,4 +297,27 @@ export interface IncomingRow {
   totals?: { payable?: unknown } | null;
   status: string;
   receivedAt: string;
+}
+
+// Country Rules page: rules from the old app, each with its old (AE_*) and new (AE-*) rule IDs.
+export interface CatalogueRule {
+  text: string;
+  oldIds: string[];
+  newIds: string[];
+}
+export interface CountryPack {
+  code: string;
+  name: string;
+  scheme: string;
+  authority: string;
+  payloadFormat: string;
+  currency: string;
+  taxRates: number[];
+  cancellation: string;
+  rules: CatalogueRule[];
+  newOnly: { id: string; text: string }[];
+}
+export interface RulesCatalogue {
+  common: CatalogueRule[];
+  packs: CountryPack[];
 }

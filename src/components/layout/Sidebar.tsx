@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { NavLink } from 'react-router-dom';
 
@@ -6,10 +6,12 @@ export interface SidebarItem {
   to: string;
   label: string;
   icon: IconName;
+  // Items with a group show under a heading (a thin line when the menu is collapsed).
+  group?: string;
 }
 
 export type IconName =
-  'dashboard' | 'ingest' | 'cockpit' | 'incoming' | 'audit' | 'companies' | 'users' | 'erp' | 'drc';
+  'dashboard' | 'ingest' | 'cockpit' | 'incoming' | 'audit' | 'companies' | 'users' | 'erp' | 'drc' | 'rules';
 
 const STORAGE_KEY = 'ecm-sidebar';
 export const EXPANDED_PX = 240;
@@ -44,6 +46,7 @@ const PATHS: Record<IconName, string> = {
     'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3.5 3.5 0 0 1 0 6.8',
   erp: 'M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4',
   drc: 'M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1 .5 8.5H7z',
+  rules: 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9 12l2 2 4-4',
 };
 
 export function Icon({ name }: { name: IconName }) {
@@ -108,6 +111,15 @@ function Entry({
   );
 }
 
+// A heading before the first item of a group; a thin line when the menu is collapsed.
+function GroupHeading({ label, collapsed }: { label: string; collapsed: boolean }) {
+  return collapsed ? (
+    <li aria-hidden="true" className="my-2 border-t border-slate-200 dark:border-slate-800" />
+  ) : (
+    <li className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</li>
+  );
+}
+
 // Desktop: a column that collapses to icons. Small screens: a drawer opened from the top bar (see MobileMenu).
 export function Sidebar({ items }: { items: SidebarItem[] }) {
   const [collapsed, setCollapsed] = useState<boolean>(readCollapsed);
@@ -132,8 +144,13 @@ export function Sidebar({ items }: { items: SidebarItem[] }) {
     >
       <nav aria-label="Main" className="flex-1">
         <ul className="space-y-1">
-          {items.map((item) => (
-            <Entry key={item.to} item={item} collapsed={collapsed} tooltipId={`tip-${item.icon}`} />
+          {items.map((item, index) => (
+            <Fragment key={item.to}>
+              {item.group && item.group !== items[index - 1]?.group ? (
+                <GroupHeading label={item.group} collapsed={collapsed} />
+              ) : null}
+              <Entry item={item} collapsed={collapsed} tooltipId={`tip-${item.icon}`} />
+            </Fragment>
           ))}
         </ul>
       </nav>
@@ -202,14 +219,18 @@ export function MobileMenu({
           >
             <nav aria-label="Main" ref={navRef}>
               <ul className="space-y-1">
-                {items.map((item) => (
-                  <Entry
-                    key={item.to}
-                    item={item}
-                    collapsed={false}
-                    tooltipId={`mobile-tip-${item.icon}`}
-                    onNavigate={onClose}
-                  />
+                {items.map((item, index) => (
+                  <Fragment key={item.to}>
+                    {item.group && item.group !== items[index - 1]?.group ? (
+                      <GroupHeading label={item.group} collapsed={false} />
+                    ) : null}
+                    <Entry
+                      item={item}
+                      collapsed={false}
+                      tooltipId={`mobile-tip-${item.icon}`}
+                      onNavigate={onClose}
+                    />
+                  </Fragment>
                 ))}
               </ul>
             </nav>

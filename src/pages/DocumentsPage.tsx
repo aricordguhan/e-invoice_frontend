@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   bulkDocuments,
   exportDocumentsUrl,
@@ -27,19 +27,28 @@ const LABELS: Record<BulkAction, string> = {
   revalidate: 'Revalidate',
   discard: 'Discard',
   cancel: 'Cancel at authority',
+  fixes: 'Apply suggested fixes',
+};
+
+const EMPTY_FILTERS: DocumentFilters = {
+  status: '',
+  docType: '',
+  source: '',
+  q: '',
+  from: '',
+  to: '',
+  batchId: '',
 };
 
 export function DocumentsPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { companyId, hasRole } = useSession();
+  // ?batchId= comes from the Ingest page ("Open in cockpit"): the list then shows that upload only.
+  const [params] = useSearchParams();
   const [filters, setFilters] = useState<DocumentFilters>({
-    status: '',
-    docType: '',
-    source: '',
-    q: '',
-    from: '',
-    to: '',
+    ...EMPTY_FILTERS,
+    batchId: params.get('batchId') ?? '',
   });
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -110,16 +119,40 @@ export function DocumentsPage() {
         />
       ),
     },
-    { key: 'docNumber', header: 'Number', render: (d) => <span className="font-mono">{d.docNumber}</span> },
-    { key: 'buyer', header: 'Buyer', render: (d) => d.buyerName ?? '–' },
+    { key: 'status', header: 'Status', render: (d) => <StatusBadge status={d.status} /> },
+    { key: 'country', header: 'Country', render: (d) => d.country },
+    { key: 'type', header: 'Type', render: (d) => (d.docType === 'creditNote' ? 'Credit note' : 'Invoice') },
     {
-      key: 'issue',
-      header: 'Issued',
-      render: (d) => <span className="font-mono text-xs">{d.issueDate}</span>,
+      key: 'docNumber',
+      header: 'Document no.',
+      render: (d) => <span className="font-mono">{d.docNumber}</span>,
     },
     {
-      key: 'payable',
-      header: 'Payable',
+      key: 'issue',
+      header: 'Issue date',
+      render: (d) => <span className="font-mono text-xs">{d.issueDate}</span>,
+    },
+    { key: 'buyer', header: 'Buyer', render: (d) => d.buyerName ?? '–' },
+    {
+      key: 'buyerTrn',
+      header: 'Buyer tax ID',
+      render: (d) => <span className="font-mono text-xs">{d.buyerTrn ?? '–'}</span>,
+    },
+    {
+      key: 'net',
+      header: 'Net',
+      className: 'text-right',
+      render: (d) => <span className="font-mono">{d.net ?? '–'}</span>,
+    },
+    {
+      key: 'tax',
+      header: 'Tax',
+      className: 'text-right',
+      render: (d) => <span className="font-mono">{d.tax ?? '–'}</span>,
+    },
+    {
+      key: 'gross',
+      header: 'Gross',
       className: 'text-right',
       render: (d) => (
         <span className="font-mono">
@@ -127,12 +160,26 @@ export function DocumentsPage() {
         </span>
       ),
     },
-    { key: 'status', header: 'Status', render: (d) => <StatusBadge status={d.status} /> },
+    { key: 'source', header: 'Source', render: (d) => <span className="text-xs">{d.sourceSystem}</span> },
     {
       key: 'issues',
       header: 'Issues',
       className: 'text-right',
       render: (d) => (d.issueCount ? <span className="text-amber-600">{d.issueCount}</span> : '–'),
+    },
+    {
+      key: 'authorityRef',
+      header: 'Authority ref.',
+      render: (d) => <span className="font-mono text-xs">{d.authorityRef ?? '–'}</span>,
+    },
+    {
+      key: 'updated',
+      header: 'Updated',
+      render: (d) => (
+        <span className="font-mono text-xs">
+          {d.updatedAt ? new Date(d.updatedAt).toLocaleString() : '–'}
+        </span>
+      ),
     },
   ];
 
@@ -195,6 +242,22 @@ export function DocumentsPage() {
         />
       </div>
 
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setFilters(EMPTY_FILTERS);
+            setPage(1);
+            setSelected(new Set());
+          }}
+        >
+          Clear filters
+        </Button>
+        {filters.batchId ? (
+          <span className="text-slate-500">Showing one upload (batch {filters.batchId})</span>
+        ) : null}
+      </div>
+
       {selected.size > 0 ? (
         <div
           role="toolbar"
@@ -207,6 +270,9 @@ export function DocumentsPage() {
           </Button>
           <Button variant="secondary" busy={busy} onClick={() => void run('revalidate')}>
             Revalidate
+          </Button>
+          <Button variant="secondary" busy={busy} onClick={() => void run('fixes')}>
+            Apply suggested fixes
           </Button>
           <Button variant="secondary" busy={busy} onClick={() => setDiscarding(true)}>
             Discard

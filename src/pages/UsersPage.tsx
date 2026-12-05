@@ -1,9 +1,18 @@
 import { useState } from 'react';
-import { activateUser, createUser, deactivateUser, listUsers } from '../api/admin';
+import {
+  activateUser,
+  createUser,
+  deactivateUser,
+  deleteUser,
+  listUsers,
+  resetUserPassword,
+} from '../api/admin';
+import { formatDateTime } from '../lib/format';
 import type { UserRow } from '../api/types';
 import { Button } from '../components/ui/Button';
 import { DataTable, type Column } from '../components/ui/DataTable';
 import { Field, Input, Select } from '../components/ui/Field';
+import { Modal } from '../components/ui/Modal';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States';
@@ -18,13 +27,16 @@ const EMPTY = { role: 'user', fullName: '', email: '', tempPassword: '', company
 
 // Admins manage controllers and users of their company; super admins also manage admins, in the company picked.
 export function UsersPage() {
-  const { companyId, hasRole, companies } = useSession();
+  const { companyId, hasRole, companies, user: me } = useSession();
   // A super admin with "All companies" selected chooses the company inside the form.
   const needsCompanyInForm = hasRole('superadmin') && !companyId;
   const toast = useToast();
   const action = useAction();
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<UserRow | null>(null);
   const [form, setForm] = useState(EMPTY);
+  const [resetting, setResetting] = useState<UserRow | null>(null);
+  const [tempPassword, setTempPassword] = useState('');
   const users = useAsync(() => listUsers(companyId), [companyId]);
   const roles = hasRole('superadmin') ? ['admin', 'controller', 'user'] : ['controller', 'user'];
 
@@ -37,6 +49,19 @@ export function UsersPage() {
       users.reload();
     } catch (err) {
       toast(err instanceof ApiError ? err.message : 'The change could not be saved.', 'error');
+    }
+  }
+
+  // Delete (kept next to Deactivate). The server refuses the last active admin and the last super admin.
+  async function remove(u: UserRow) {
+    try {
+      await action.run(`delete:${u.id}`, () => deleteUser(u.id, companyId));
+      toast('User deleted.', 'success');
+      users.reload();
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'The user could not be deleted.', 'error');
+    } finally {
+      setDeleting(null);
     }
   }
 
@@ -54,13 +79,36 @@ export function UsersPage() {
       render: (u) => <StatusBadge status={u.status === 'active' ? 'READY' : 'DISCARDED'} />,
     },
     {
+      key: 'lastLogin',
+      header: 'Last sign-in',
+      render: (u) => (
+        <span className="font-mono text-xs">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Never'}</span>
+      ),
+    },
+    {
       key: 'actions',
       header: '',
       className: 'text-right',
       render: (u) => (
-        <Button variant="secondary" busy={action.pending === u.id} onClick={() => void toggle(u)}>
-          {u.status === 'active' ? 'Deactivate' : 'Activate'}
-        </Button>
+        <div className="flex justify-end gap-2">
+          {u.id !== me?.id ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setTempPassword('');
+                setResetting(u);
+              }}
+            >
+              Reset password
+            </Button>
+          ) : null}
+          <Button variant="secondary" busy={action.pending === u.id} onClick={() => void toggle(u)}>
+            {u.status === 'active' ? 'Deactivate' : 'Activate'}
+          </Button>
+          <Button variant="danger" busy={action.pending === `delete:${u.id}`} onClick={() => setDeleting(u)}>
+            Delete
+          </Button>
+        </div>
       ),
     },
   ];
@@ -177,6 +225,52 @@ export function UsersPage() {
           )}
         </Field>
       </FormModal>
+      <FormModal
+        open={resetting !== null}
+        title={`Reset password: ${resetting?.fullName ?? ''}`}
+        submitLabel="Reset"
+        onClose={() => setResetting(null)}
+        onSubmit={async () => {
+          if (!resetting) return;
+          await resetUserPassword(resetting.id, tempPassword, companyId);
+          setTempPassword('');
+          toast(
+            'Password reset. Give them the temporary password; they change it at the next sign-in.',
+            'success',
+          );
+        }}
+      >
+        <Field label="Temporary password" hint="At least 12 characters. Their other sessions are signed out.">
+          {(id) => (
+            <Input
+              id={id}
+              type="password"
+              required
+              minLength={12}
+              autoComplete="new-password"
+              value={tempPassword}
+              onChange={(e) => setTempPassword(e.target.value)}
+            />
+          )}
+        </Field>
+      </FormModal>
+      <Modal open={deleting !== null} title="Delete this user?" onClose={() => setDeleting(null)}>
+        <p className="mb-4 text-sm text-slate-600 dark:text-slate-400">
+          {deleting?.fullName} can no longer sign in. The audit trail keeps every action of this user.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setDeleting(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            busy={deleting !== null && action.pending === `delete:${deleting.id}`}
+            onClick={() => deleting && void remove(deleting)}
+          >
+            Delete
+          </Button>
+        </div>
+      </Modal>
     </>
   );
 }

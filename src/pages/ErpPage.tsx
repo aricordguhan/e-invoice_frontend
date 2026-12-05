@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createErp, listErp, revokeErp, rotateErpKey } from '../api/admin';
+import { createErp, listErp, revokeErp, rotateErpKey, setErpAutoSubmit } from '../api/admin';
 import type { ErpSystem } from '../api/types';
 import { ApiError } from '../api/client';
 import { Button } from '../components/ui/Button';
@@ -36,6 +36,20 @@ export function ErpPage() {
     }
   }
 
+  // Auto-submit: valid documents from this system are queued for SAP DRC on intake.
+  async function toggleAutoSubmit(system: ErpSystem) {
+    try {
+      await action.run(`auto:${system.id}`, () => setErpAutoSubmit(system.id, !system.autoSubmit, companyId));
+      toast(
+        system.autoSubmit ? `Auto-submit off for ${system.name}.` : `Auto-submit on for ${system.name}.`,
+        'success',
+      );
+      list.reload();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'The change could not be saved.', 'error');
+    }
+  }
+
   async function revoke(system: ErpSystem) {
     try {
       await action.run(`revoke:${system.id}`, () => revokeErp(system.id, companyId));
@@ -62,6 +76,19 @@ export function ErpPage() {
       key: 'used',
       header: 'Last used',
       render: (s) => (s.lastUsedAt ? new Date(s.lastUsedAt).toLocaleString() : 'never'),
+    },
+    {
+      key: 'auto',
+      header: 'Auto-submit',
+      render: (s) => (
+        <input
+          type="checkbox"
+          aria-label={`Auto-submit for ${s.name}`}
+          checked={s.autoSubmit}
+          disabled={s.status !== 'active' || action.pending === `auto:${s.id}`}
+          onChange={() => void toggleAutoSubmit(s)}
+        />
+      ),
     },
     {
       key: 'actions',

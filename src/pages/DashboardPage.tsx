@@ -102,6 +102,21 @@ function Body({ stats }: { stats: DashboardStats }) {
         </ul>
       </section>
 
+      {stats.bySource.length > 0 ? (
+        <section className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+          <h2 className="mb-3 text-sm font-medium">By source system</h2>
+          <table className="w-full text-sm">
+            <tbody>
+              {stats.bySource.map((row) => (
+                <tr key={row.source} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="py-2 font-mono text-xs">{row.source}</td>
+                  <td className="py-2 text-right font-mono">{row.count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
       {stats.byCompany ? (
         <section className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
           <h2 className="mb-3 text-sm font-medium">By company</h2>

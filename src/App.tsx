@@ -14,6 +14,7 @@ import { CompaniesPage } from './pages/CompaniesPage';
 import { UsersPage } from './pages/UsersPage';
 import { ErpPage } from './pages/ErpPage';
 import { DrcPage } from './pages/DrcPage';
+import { CountryRulesPage } from './pages/CountryRulesPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 
@@ -45,6 +46,7 @@ export function App() {
           }
         />
         <Route path="audit" element={<AuditPage />} />
+        <Route path="country-rules" element={<CountryRulesPage />} />
         <Route
           path="admin/companies"
           element={

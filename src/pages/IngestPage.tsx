@@ -210,6 +210,17 @@ const BATCH_COLUMNS: Column<Batch>[] = [
     header: 'Status',
     render: (b) => <StatusBadge status={b.status === 'DONE' ? 'ACCEPTED' : b.status} />,
   },
+  {
+    key: 'open',
+    header: '',
+    className: 'text-right',
+    // Opens the Cockpit filtered to the documents of this upload.
+    render: (b) => (
+      <Link className="text-sm underline" to={`/documents?batchId=${b.id}`}>
+        Open in cockpit
+      </Link>
+    ),
+  },
 ];
 
 function Precheck({

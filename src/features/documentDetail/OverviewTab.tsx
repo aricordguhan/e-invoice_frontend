@@ -1,5 +1,6 @@
 import type { DocumentDetail } from '../../api/types';
 import { formatDate, formatDateTime } from '../../lib/format';
+import { LinesTable } from './LinesTable';
 import { ResultBox } from './ResultBox';
 import { formatAmount, totalsRows } from './documentView';
 
@@ -95,6 +96,7 @@ export function OverviewTab({ doc }: { doc: DocumentDetail }) {
           <ComparisonBlock doc={doc} />
         </section>
       </div>
+      <LinesTable lines={doc.lines} />
     </div>
   );
 }
