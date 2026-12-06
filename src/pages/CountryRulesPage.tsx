@@ -1,16 +1,12 @@
-import { useState } from 'react';
 import { getRulesCatalogue } from '../api/countries';
 import type { CatalogueRule } from '../api/types';
-import { Select } from '../components/ui/Field';
 import { PageHeader } from '../components/ui/PageHeader';
 import { ErrorState, Skeleton } from '../components/ui/States';
 import { useAsync } from '../hooks/useAsync';
 
-type IdSet = 'new' | 'old';
-
-// The rule IDs of one rule in the chosen set; a rule with none in that set says so.
-function RuleIds({ rule, idSet }: { rule: CatalogueRule; idSet: IdSet }) {
-  const ids = idSet === 'new' ? rule.newIds : rule.oldIds;
+// The rule IDs of one rule; a rule with none says so.
+function RuleIds({ rule }: { rule: CatalogueRule }) {
+  const ids = rule.newIds;
   if (ids.length === 0) return <span className="text-xs text-slate-400">no rule ID</span>;
   return (
     <span className="flex flex-wrap gap-1">
@@ -23,13 +19,13 @@ function RuleIds({ rule, idSet }: { rule: CatalogueRule; idSet: IdSet }) {
   );
 }
 
-function RuleList({ rules, idSet }: { rules: CatalogueRule[]; idSet: IdSet }) {
+function RuleList({ rules }: { rules: CatalogueRule[] }) {
   return (
     <ul className="space-y-2">
       {rules.map((rule) => (
         <li key={rule.text} className="text-sm">
           <p>{rule.text}</p>
-          <RuleIds rule={rule} idSet={idSet} />
+          <RuleIds rule={rule} />
         </li>
       ))}
     </ul>
@@ -39,7 +35,6 @@ function RuleList({ rules, idSet }: { rules: CatalogueRule[]; idSet: IdSet }) {
 // Country compliance packs: the pre-submission rules and output format per country (from the old app).
 export function CountryRulesPage() {
   const catalogue = useAsync(() => getRulesCatalogue(), []);
-  const [idSet, setIdSet] = useState<IdSet>('new');
 
   return (
     <>
@@ -47,15 +42,6 @@ export function CountryRulesPage() {
         title="Country Rules"
         busy={catalogue.loading}
         subtitle="Pre-submission validation rules and output format per country"
-        actions={
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-slate-500">Rule IDs</span>
-            <Select aria-label="Rule IDs" value={idSet} onChange={(e) => setIdSet(e.target.value as IdSet)}>
-              <option value="new">This app (AE-*)</option>
-              <option value="old">Old app (AE_*)</option>
-            </Select>
-          </label>
-        }
       />
       {catalogue.loading && !catalogue.data ? <Skeleton rows={6} /> : null}
       {catalogue.error ? (
@@ -68,7 +54,7 @@ export function CountryRulesPage() {
             className="rounded-lg border border-slate-200 p-4 dark:border-slate-800"
           >
             <h2 className="mb-3 text-sm font-semibold">Rules applied to every document</h2>
-            <RuleList rules={catalogue.data.common} idSet={idSet} />
+            <RuleList rules={catalogue.data.common} />
           </section>
           {catalogue.data.packs.map((pack) => (
             <section
@@ -105,8 +91,8 @@ export function CountryRulesPage() {
                   <dd>{pack.cancellation}</dd>
                 </div>
               </dl>
-              <RuleList rules={pack.rules} idSet={idSet} />
-              {idSet === 'new' && pack.newOnly.length > 0 ? (
+              <RuleList rules={pack.rules} />
+              {pack.newOnly.length > 0 ? (
                 <>
                   <h3 className="mb-2 mt-4 text-sm font-semibold">Checks only in this app</h3>
                   <ul className="space-y-2">

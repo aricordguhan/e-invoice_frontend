@@ -5,6 +5,7 @@ import { useTheme } from './hooks/useTheme';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { IngestPage } from './pages/IngestPage';
+import { BatchPage } from './pages/BatchPage';
 import { DocumentsPage } from './pages/DocumentsPage';
 import { DocumentDetailPage } from './pages/DocumentDetailPage';
 import { DocumentEditPage } from './pages/DocumentEditPage';
@@ -34,6 +35,7 @@ export function App() {
         <Route index element={<DashboardPage />} />
         <Route path="account/password" element={<ChangePasswordPage />} />
         <Route path="ingest" element={<IngestPage />} />
+        <Route path="batches/:id" element={<BatchPage />} />
         <Route path="documents" element={<DocumentsPage />} />
         <Route path="documents/:id" element={<DocumentDetailPage />} />
         <Route path="documents/:id/edit" element={<DocumentEditPage />} />

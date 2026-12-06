@@ -141,7 +141,9 @@ export function lineTax(line: {
 }): string | null {
   const declared = moneyText(line.lineTaxAmount);
   if (declared !== null) return formatAmount(declared);
-  const net = Number(moneyText(line.lineNet));
+  const netText = moneyText(line.lineNet);
+  if (netText === null) return null;
+  const net = Number(netText);
   if (!Number.isFinite(net)) return null;
   return (Math.round(net * line.vatRate) / 100).toFixed(2);
 }

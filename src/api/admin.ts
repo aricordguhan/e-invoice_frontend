@@ -9,6 +9,7 @@ export const suspendCompany = (id: string, reason: string) =>
   request<Company>(`/companies/${id}/suspend`, { method: 'POST', body: { reason } });
 export const reactivateCompany = (id: string) =>
   request<Company>(`/companies/${id}/reactivate`, { method: 'POST' });
+export const deleteCompany = (id: string) => request<{ id: string; deleted: boolean }>(`/companies/${id}`, { method: 'DELETE' });
 
 export const listUsers = (companyId?: string, page = 1) =>
   request<Page<UserRow>>(`/users${qs({ companyId, page })}`);
@@ -21,10 +22,10 @@ export const activateUser = (id: string, companyId?: string) =>
 
 export const listErp = (companyId?: string) =>
   request<{ items: ErpSystem[] }>(`/erp-systems${qs({ companyId })}`);
-export const createErp = (name: string, companyId?: string) =>
+export const createErp = (name: string, type: string, companyId?: string) =>
   request<{ erpSystem: ErpSystem; apiKey: string }>(`/erp-systems${qs({ companyId })}`, {
     method: 'POST',
-    body: { name },
+    body: { name, type },
   });
 export const rotateErpKey = (id: string, companyId?: string) =>
   request<{ erpSystem: ErpSystem; apiKey: string }>(`/erp-systems/${id}/rotate-key${qs({ companyId })}`, {
@@ -46,6 +47,8 @@ export const listPushes = (companyId?: string, status?: string) =>
   request<{ pushes: DrcPush[] }>(`/drc/pushes${qs({ companyId, status })}`);
 export const getPush = (id: string, companyId?: string) =>
   request<DrcPush>(`/drc/pushes/${id}${qs({ companyId })}`);
+export const reprocessPush = (id: string) =>
+  request<{ ok: boolean }>(`/drc/pushes/${id}/reprocess`, { method: 'POST' });
 
 export const listIncoming = (companyId?: string) =>
   request<{ incoming: IncomingRow[] }>(`/incoming${qs({ companyId })}`);

@@ -117,6 +117,29 @@ function Body({ stats }: { stats: DashboardStats }) {
           </table>
         </section>
       ) : null}
+      {stats.byCountry.length > 0 ? (
+        <section className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+          <h2 className="mb-3 text-sm font-medium">By country</h2>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-slate-500">
+                <th className="py-2 font-medium">Country</th>
+                <th className="py-2 text-right font-medium">Documents</th>
+                <th className="py-2 text-right font-medium">Tax reported</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.byCountry.map((row) => (
+                <tr key={row.country} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="py-2 font-mono text-xs">{row.country}</td>
+                  <td className="py-2 text-right font-mono">{row.count}</td>
+                  <td className="py-2 text-right font-mono">{row.taxTotal.toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
       {stats.byCompany ? (
         <section className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
           <h2 className="mb-3 text-sm font-medium">By company</h2>

@@ -51,7 +51,7 @@ export const documentPushUrl = (id: string, pushId: string, companyId?: string, 
 export const printableInvoiceUrl = (id: string, companyId?: string, download = false) =>
   `${API_V1}/documents/${id}/printable${qs({ companyId, download: download ? '1' : undefined })}`;
 
-export type BulkAction = 'submit' | 'revalidate' | 'discard' | 'cancel' | 'fixes';
+export type BulkAction = 'submit' | 'revalidate' | 'discard' | 'cancel' | 'fixes' | 'check';
 export interface BulkResult {
   id: string;
   ok: boolean;

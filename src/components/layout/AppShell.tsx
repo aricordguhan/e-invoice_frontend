@@ -22,7 +22,6 @@ const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', roles: ALL },
   { to: '/ingest', label: 'Ingest', icon: 'ingest', roles: ALL },
   { to: '/documents', label: 'Cockpit', icon: 'cockpit', roles: ALL },
-  { to: '/incoming', label: 'Incoming', icon: 'incoming', roles: ['superadmin', 'admin', 'controller'] },
   { to: '/audit', label: 'Audit trail', icon: 'audit', roles: ALL },
   { to: '/admin/companies', label: 'Companies', icon: 'companies', roles: ['superadmin'] },
   { to: '/admin/users', label: 'Users', icon: 'users', roles: ['superadmin', 'admin'] },

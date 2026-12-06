@@ -3,9 +3,8 @@ import { ApiError } from '../api/client';
 import { listBatches, previewFile, templateUrl, uploadFile } from '../api/ingest';
 import type { IngestOptions, PreviewResult, UploadResult } from '../api/types';
 import { Button } from '../components/ui/Button';
-import { Select } from '../components/ui/Field';
+import { Input, Select } from '../components/ui/Field';
 import { PageHeader } from '../components/ui/PageHeader';
-import { StatusBadge } from '../components/ui/StatusBadge';
 import { DataTable, type Column } from '../components/ui/DataTable';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States';
 import { useAsync } from '../hooks/useAsync';
@@ -129,6 +128,22 @@ export function IngestPage() {
               {file.name} · {(file.size / 1024).toFixed(1)} KB
             </p>
           ) : null}
+          <div className="max-w-sm space-y-1">
+            <label className="block text-sm font-medium" htmlFor="sourceSystem">
+              Source system (optional)
+            </label>
+            <Input
+              id="sourceSystem"
+              value={options.sourceSystem ?? ''}
+              maxLength={60}
+              pattern="[A-Za-z0-9._\-]+"
+              placeholder="e.g. SAP-S4.PRD"
+              onChange={(e) => setOptions((current) => ({ ...current, sourceSystem: e.target.value }))}
+            />
+            <p className="text-xs text-slate-500">
+              Letters, digits, dot, dash and underscore. Left empty, the source is upload:&lt;format&gt;.
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="text-slate-500">Need a starting point:</span>
             <a className="underline" href={templateUrl('csv')}>
@@ -139,6 +154,9 @@ export function IngestPage() {
             </a>
             <a className="underline" href={templateUrl('json')}>
               JSON sample
+            </a>
+            <a className="underline" href={templateUrl('xml')}>
+              XML sample
             </a>
           </div>
           <Button busy={busy} disabled={!file} onClick={() => void check()}>
@@ -198,28 +216,26 @@ export function IngestPage() {
 }
 
 const BATCH_COLUMNS: Column<Batch>[] = [
-  { key: 'file', header: 'File', render: (b) => b.fileName },
-  { key: 'format', header: 'Format', render: (b) => b.format.toUpperCase() },
   {
-    key: 'when',
-    header: 'Imported',
-    render: (b) => <span className="font-mono text-xs">{new Date(b.createdAt).toLocaleString()}</span>,
-  },
-  {
-    key: 'status',
-    header: 'Status',
-    render: (b) => <StatusBadge status={b.status === 'DONE' ? 'ACCEPTED' : b.status} />,
-  },
-  {
-    key: 'open',
-    header: '',
-    className: 'text-right',
-    // Opens the Cockpit filtered to the documents of this upload.
+    key: 'batch',
+    header: 'Batch',
     render: (b) => (
-      <Link className="text-sm underline" to={`/documents?batchId=${b.id}`}>
-        Open in cockpit
+      <Link className="font-mono text-xs underline" to={`/batches/${b.id}`}>
+        {b.id.slice(-8)}
       </Link>
     ),
+  },
+  { key: 'source', header: 'Source', render: (b) => b.sourceSystem ?? '–' },
+  { key: 'file', header: 'File', render: (b) => b.fileName },
+  { key: 'format', header: 'Format', render: (b) => b.format.toUpperCase() },
+  { key: 'documents', header: 'Documents', render: (b) => <span className="font-mono">{b.counts.total}</span> },
+  { key: 'valid', header: 'Valid', render: (b) => <span className="font-mono">{b.counts.ready}</span> },
+  { key: 'failed', header: 'Failed', render: (b) => <span className="font-mono">{b.counts.failed}</span> },
+  { key: 'by', header: 'By', render: (b) => b.createdBy ?? '–' },
+  {
+    key: 'at',
+    header: 'At',
+    render: (b) => <span className="font-mono text-xs">{new Date(b.createdAt).toLocaleString()}</span>,
   },
 ];
 

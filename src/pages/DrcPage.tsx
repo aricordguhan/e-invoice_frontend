@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { getDrcSettings, getPush, listPushes, saveDrcSettings, testDrc } from '../api/admin';
+import { Link } from 'react-router-dom';
+import { getDrcSettings, getPush, listPushes, reprocessPush, saveDrcSettings, testDrc } from '../api/admin';
 import type { DrcPush } from '../api/types';
 import { Button } from '../components/ui/Button';
 import { DataTable, type Column } from '../components/ui/DataTable';
@@ -7,6 +8,7 @@ import { Field, Input } from '../components/ui/Field';
 import { PageHeader } from '../components/ui/PageHeader';
 import { CodeBlock } from '../components/ui/Cards';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/States';
+import { useAction } from '../hooks/useAction';
 import { useAsync } from '../hooks/useAsync';
 import { useSession } from '../state/useSession';
 import { useToast } from '../state/useToast';
@@ -16,13 +18,18 @@ import { ApiError } from '../api/client';
 export function DrcPage() {
   const { companyId, hasRole } = useSession();
   const toast = useToast();
+  const action = useAction();
   // A super admin must pick a company first: the settings belong to one company.
   const needsPick = hasRole('superadmin') && !companyId;
+  const [tab, setTab] = useState<'all' | 'failed' | 'unmatched'>('all');
   const settings = useAsync(
     () => (needsPick ? Promise.resolve(null) : getDrcSettings(companyId)),
     [companyId, needsPick],
   );
-  const pushes = useAsync(() => listPushes(companyId).then((r) => r.pushes), [companyId]);
+  const pushes = useAsync(
+    () => listPushes(companyId, tab === 'all' ? undefined : tab).then((r) => r.pushes),
+    [companyId, tab],
+  );
   const [openPush, setOpenPush] = useState<string | null>(null);
   const push = useAsync(
     () => (openPush ? getPush(openPush, companyId) : Promise.resolve(null)),
@@ -30,14 +37,18 @@ export function DrcPage() {
   );
   const [form, setForm] = useState({ baseUrl: '', tokenUrl: '', clientId: '', clientSecret: '' });
   const [busy, setBusy] = useState(false);
+  // null = unchanged; otherwise the switch the user set, saved with the other settings.
+  const [autoSubmit, setAutoSubmit] = useState<boolean | null>(null);
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    const body = Object.fromEntries(Object.entries(form).filter(([, v]) => v !== ''));
+    const filled = Object.fromEntries(Object.entries(form).filter(([, v]) => v !== ''));
+    const body = autoSubmit === null ? filled : { ...filled, autoSubmit };
     try {
       await saveDrcSettings(body, companyId);
       setForm({ baseUrl: '', tokenUrl: '', clientId: '', clientSecret: '' });
+      setAutoSubmit(null);
       toast('Settings saved. The secret is stored encrypted and is not shown again.', 'success');
       settings.reload();
     } catch (err) {
@@ -62,6 +73,32 @@ export function DrcPage() {
     }
   }
 
+  async function downloadPush(row: DrcPush) {
+    try {
+      const full = await getPush(row.id, companyId);
+      const blob = new Blob([full.content ?? ''], { type: 'application/xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `drc-push-${row.id}.xml`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'The push could not be downloaded.', 'error');
+    }
+  }
+
+  async function doReprocess(row: DrcPush) {
+    try {
+      await action.run(`reprocess:${row.id}`, () => reprocessPush(row.id));
+      toast('Push reprocessed.', 'success');
+      pushes.reload();
+      if (openPush === row.id) push.reload();
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : 'The push could not be reprocessed.', 'error');
+    }
+  }
+
   const columns: Column<DrcPush>[] = [
     {
       key: 'when',
@@ -72,10 +109,36 @@ export function DrcPage() {
     {
       key: 'action',
       header: 'Action',
-      render: (p) => <span className="font-mono text-xs">{p.action ?? '–'}</span>,
+      render: (p) => <span className="font-mono text-xs">{p.action ?? '-'}</span>,
     },
     { key: 'status', header: 'Result', render: (p) => p.processing.status },
-    { key: 'doc', header: 'Linked', render: (p) => (p.documentId ? 'yes' : 'no') },
+    {
+      key: 'doc',
+      header: 'Document',
+      render: (p) =>
+        p.documentId ? (
+          <Link className="text-brand-700 underline dark:text-brand-400" to={`/documents/${p.documentId}`} onClick={(e) => e.stopPropagation()}>
+            {p.documentId}
+          </Link>
+        ) : (
+          '-'
+        ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      className: 'text-right space-x-2',
+      render: (p) => (
+        <>
+          <Button variant="secondary" onClick={(e) => { e.stopPropagation(); void downloadPush(p); }}>Download</Button>
+          {hasRole('superadmin') ? (
+            <Button variant="secondary" busy={action.pending === `reprocess:${p.id}`} onClick={(e) => { e.stopPropagation(); void doReprocess(p); }}>
+              Reprocess
+            </Button>
+          ) : null}
+        </>
+      ),
+    },
   ];
 
   if (needsPick) {
@@ -148,6 +211,14 @@ export function DrcPage() {
                 />
               )}
             </Field>
+            <label className="flex items-center gap-2 text-sm md:col-span-2">
+              <input
+                type="checkbox"
+                checked={autoSubmit ?? settings.data.autoSubmit}
+                onChange={(e) => setAutoSubmit(e.target.checked)}
+              />
+              Auto-submit valid documents
+            </label>
             <div className="flex gap-2 md:col-span-2">
               <Button type="submit" busy={busy}>
                 Save settings
@@ -161,11 +232,22 @@ export function DrcPage() {
       ) : null}
 
       <h2 className="mb-3 text-sm font-medium">Push log</h2>
+      <div className="mb-3 flex gap-2">
+        {([
+          ['all', 'All'],
+          ['failed', 'Failed'],
+          ['unmatched', 'Unmatched'],
+        ] as const).map(([key, label]) => (
+          <Button key={key} variant={tab === key ? 'primary' : 'secondary'} onClick={() => setTab(key)}>
+            {label}
+          </Button>
+        ))}
+      </div>
       {pushes.error ? (
         <ErrorState message="The push log could not be loaded." onRetry={pushes.reload} />
       ) : null}
       {pushes.loading && !pushes.data ? <Skeleton rows={3} /> : null}
-      {pushes.data && pushes.data.length === 0 ? <EmptyState title="No pushes received yet." /> : null}
+      {pushes.data && pushes.data.length === 0 ? <EmptyState title="No pushes in this view." /> : null}
       {pushes.data && pushes.data.length > 0 ? (
         <DataTable columns={columns} rows={pushes.data} onRowClick={(row) => setOpenPush(row.id)} />
       ) : null}

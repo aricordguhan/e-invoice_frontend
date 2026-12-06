@@ -18,10 +18,7 @@ export function AuthorityTab({
   mlsError: Error | null;
   onRetryMls: () => void;
 }) {
-  if (!doc.ftaVerdict) {
-    return <EmptyState title="The tax authority has not given a verdict yet." />;
-  }
-  const rules = groupIssues(doc.validation).authority;
+  const rules = doc.ftaVerdict ? groupIssues(doc.validation).authority : [];
   const verdictText =
     doc.ftaVerdict === 'RE'
       ? 'Rejected (RE)'
@@ -30,14 +27,20 @@ export function AuthorityTab({
         : `Accepted (${doc.ftaVerdict})`;
   return (
     <div className="space-y-4">
-      <p className="text-sm">
-        <span className="text-slate-500">MLS response code:</span>{' '}
-        <span className="font-mono font-medium">{doc.ftaVerdict}</span> · {verdictText}
-      </p>
-      {rules.length === 0 ? (
-        <EmptyState title="The tax authority gave no rule findings." />
+      {doc.ftaVerdict ? (
+        <>
+          <p className="text-sm">
+            <span className="text-slate-500">MLS response code:</span>{' '}
+            <span className="font-mono font-medium">{doc.ftaVerdict}</span> · {verdictText}
+          </p>
+          {rules.length === 0 ? (
+            <EmptyState title="The tax authority gave no rule findings." />
+          ) : (
+            <IssueList issues={rules} locked />
+          )}
+        </>
       ) : (
-        <IssueList issues={rules} locked />
+        <EmptyState title="The tax authority has not given a verdict yet." />
       )}
       <section aria-label="Raw MLS">
         <h2 className="mb-2 text-sm font-semibold">Raw MLS (as received from SAP DRC)</h2>

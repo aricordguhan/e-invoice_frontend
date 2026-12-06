@@ -4,7 +4,7 @@ import type { ErpSystem } from '../api/types';
 import { ApiError } from '../api/client';
 import { Button } from '../components/ui/Button';
 import { DataTable, type Column } from '../components/ui/DataTable';
-import { Field, Input } from '../components/ui/Field';
+import { Field, Input, Select } from '../components/ui/Field';
 import { Modal } from '../components/ui/Modal';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -23,6 +23,7 @@ export function ErpPage() {
   const action = useAction();
   const list = useAsync(() => listErp(companyId).then((r) => r.items), [companyId]);
   const [name, setName] = useState('');
+  const [type, setType] = useState<'SAP' | 'Oracle' | 'Microsoft' | 'Other'>('Other');
   const [creating, setCreating] = useState(false);
   const [revealed, setRevealed] = useState<{ system: string; key: string } | null>(null);
 
@@ -62,6 +63,7 @@ export function ErpPage() {
 
   const columns: Column<ErpSystem>[] = [
     { key: 'name', header: 'Name', render: (s) => <span className="font-mono">{s.name}</span> },
+    { key: 'type', header: 'Type', render: (s) => s.type ?? 'Other' },
     {
       key: 'prefix',
       header: 'Key prefix',
@@ -76,6 +78,11 @@ export function ErpPage() {
       key: 'used',
       header: 'Last used',
       render: (s) => (s.lastUsedAt ? new Date(s.lastUsedAt).toLocaleString() : 'never'),
+    },
+    {
+      key: 'keyChanged',
+      header: 'Key changed',
+      render: (s) => (s.keyChangedAt ? new Date(s.keyChangedAt).toLocaleString() : 'never'),
     },
     {
       key: 'auto',
@@ -140,14 +147,25 @@ export function ErpPage() {
         submitLabel="Create and show key"
         onClose={() => setCreating(false)}
         onSubmit={async () => {
-          const created = await createErp(name, companyId);
+          const created = await createErp(name, type, companyId);
           setName('');
+          setType('Other');
           setRevealed({ system: created.erpSystem.name, key: created.apiKey });
           list.reload();
         }}
       >
         <Field label="Name" hint="Letters, digits, dot, dash or underscore, for example SAP-S4-PROD">
           {(id) => <Input id={id} required value={name} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <Field label="Type">
+          {(id) => (
+            <Select id={id} value={type} onChange={(e) => setType(e.target.value as 'SAP' | 'Oracle' | 'Microsoft' | 'Other')}>
+              <option value="SAP">SAP</option>
+              <option value="Oracle">Oracle</option>
+              <option value="Microsoft">Microsoft</option>
+              <option value="Other">Other</option>
+            </Select>
+          )}
         </Field>
       </FormModal>
 

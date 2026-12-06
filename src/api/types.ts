@@ -44,10 +44,12 @@ export interface UserRow {
 export interface ErpSystem {
   id: string;
   name: string;
+  type: 'SAP' | 'Oracle' | 'Microsoft' | 'Other';
   keyPrefix: string;
   status: string;
   autoSubmit: boolean;
   lastUsedAt: string | null;
+  keyChangedAt: string | null;
   createdAt: string | null;
 }
 
@@ -191,6 +193,8 @@ export interface IngestOptions {
   duplicates: 'replace' | 'skip';
   skipInvalid: boolean;
   submitValid: boolean;
+  // Optional: the system the file came from (letters, digits, dot, dash, underscore; max 60).
+  sourceSystem?: string;
 }
 
 export interface FileError {
@@ -249,14 +253,17 @@ export interface Batch {
   id: string;
   fileName: string;
   format: string;
-  counts: unknown;
+  sourceSystem: string | null;
+  counts: BatchCounts;
   status: string;
   createdAt: string;
+  createdBy: string | null;
 }
 
 export interface DashboardStats {
   byStatus: { status: string; count: number }[];
   bySource: { source: string; count: number }[];
+  byCountry: { country: string; count: number; taxTotal: number }[];
   byPeriod: { period: string; created: number; accepted: number; rejected: number }[];
   byCompany: { companyId: string; name: string | null; count: number }[] | null;
   totals: { documents: number; vatTotal: number; acceptedRate: number | null };
@@ -284,6 +291,7 @@ export interface DrcPush {
   receivedAt: string;
   processing: { status: string; error?: string | null };
   documentId: string | null;
+  incomingDocumentId?: string | null;
   content?: string | null;
 }
 

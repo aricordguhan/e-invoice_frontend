@@ -28,6 +28,7 @@ const LABELS: Record<BulkAction, string> = {
   discard: 'Discard',
   cancel: 'Cancel at authority',
   fixes: 'Apply suggested fixes',
+  check: 'Check status',
 };
 
 const EMPTY_FILTERS: DocumentFilters = {
@@ -273,6 +274,9 @@ export function DocumentsPage() {
           </Button>
           <Button variant="secondary" busy={busy} onClick={() => void run('fixes')}>
             Apply suggested fixes
+          </Button>
+          <Button variant="secondary" busy={busy} onClick={() => void run('check')}>
+            Check status
           </Button>
           <Button variant="secondary" busy={busy} onClick={() => setDiscarding(true)}>
             Discard
